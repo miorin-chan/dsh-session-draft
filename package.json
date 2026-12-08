@@ -1,6 +1,6 @@
 {
   "name": "@miorin/dsh-session-draft",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "MIT",
   "description": "Marks conversations with unsent drafts in the sidebar.",
   "type": "module",
