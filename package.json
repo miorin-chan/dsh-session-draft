@@ -1,6 +1,6 @@
 {
   "name": "@miorin/dsh-session-draft",
-  "version": "0.1.1",
+  "version": "0.1.3",
   "license": "MIT",
   "description": "Marks conversations with unsent drafts in the sidebar.",
   "type": "module",
@@ -38,7 +38,7 @@
     "tsconfig.tools.json"
   ],
   "engines": {
-    "dsh": ">=0.2.3-alpha.4"
+    "dsh": ">=0.2.3-alpha.4 <0.2.4-0"
   },
   "dsh": {
     "bundle": {
