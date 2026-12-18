@@ -10,7 +10,7 @@
   按 DSH `0.2.2-rc.5` `readConversationDraft` 格式只读浏览器 `localStorage` 中 `dsh.conversation.<sessionId>`，
   同时兼容纯字符串草稿与结构化对象草稿，并监听 `storage` 事件同步其他窗口变化；存储受限时降级为仅跟踪当前页内存状态。
 - 插件通过 `ctx.provide('sessionDraftIndicators', source)` 公布只读会话 ID 集合作为可选 Client 服务，
-  供侧栏标记和「左侧栏列表三态切换」按启用生命周期自动订阅或退订。
+  供侧栏标记和「会话列表视图」按启用生命周期自动订阅或退订。
 
 ## 侧栏状态插槽与图标
 
