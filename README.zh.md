@@ -17,6 +17,8 @@
 
 侧栏中的铅笔标出有未发送文字的空闲会话。
 
-| | 浅色 | 深色 |
-| --- | --- | --- |
-| 草稿标记 | ![侧栏中有未发送草稿的会话及其铅笔标记（浅色主题）](docs/assets/screenshots/main-light.png) | ![侧栏中有未发送草稿的会话及其铅笔标记（深色主题）](docs/assets/screenshots/main-dark.png) |
+**草稿标记**
+
+<picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/main-dark.png"> <img
+width="221" alt="侧栏中有未发送草稿的会话及其铅笔标记" src="docs/assets/screenshots/main-light.png"> </picture>
+
