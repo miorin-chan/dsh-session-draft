@@ -22,7 +22,7 @@ The screenshots show the Chinese interface.
 
 **Draft marker**
 
-<picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/main-dark.png"> <img width="272"
+<picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/main-dark.png"> <img width="221"
 alt="Pencil beside a session with an unsent draft in the sidebar" src="docs/assets/screenshots/main-light.png">
 </picture>
 

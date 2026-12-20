@@ -20,5 +20,5 @@
 **草稿标记**
 
 <picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/main-dark.png"> <img
-width="272" alt="侧栏中有未发送草稿的会话及其铅笔标记" src="docs/assets/screenshots/main-light.png"> </picture>
+width="221" alt="侧栏中有未发送草稿的会话及其铅笔标记" src="docs/assets/screenshots/main-light.png"> </picture>
 
