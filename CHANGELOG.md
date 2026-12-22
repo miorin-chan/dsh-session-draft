@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.1.5 — 2026-12-22
 
 - Mark conversations whose unsent draft contains only attachments.
+- Expose the native plugin switch to Atlas, shorten the plugin detail page, and refresh bilingual screenshots
+  and localized copy.
 
 ## 0.1.4 — 2026-12-15
 
