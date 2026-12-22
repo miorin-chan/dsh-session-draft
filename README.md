@@ -8,9 +8,8 @@ The pencil uses the normal session row's leading slot, which is unavailable on b
 
 With **Three sidebar list modes** enabled, drafted sessions stay in **Needs attention**.
 
-Enable **Session draft** in **List Modular Improvement Plan**.
-For a standalone install from source, run `pnpm install` in the checkout to build the plugin,
-then select that directory in **Plugins → Add plugin**.
+To install from source, run `pnpm install` in the checkout to build the plugin,
+then select that directory in **Plugins → Add plugin** and enable **Session draft**.
 
 [Project documentation](docs/README.md)
 
