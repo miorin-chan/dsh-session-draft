@@ -2,7 +2,7 @@
 
 [简体中文](README.zh.md)
 
-An idle conversation with unsent text shows a pencil beside its title in the sidebar.
+An idle conversation with unsent text or attachments shows a pencil beside its title in the sidebar.
 Native activity, approval and unread completion indicators have priority.
 The pencil uses the normal session row's leading slot, which is unavailable on blank and archived rows.
 
@@ -15,7 +15,7 @@ then select that directory in **Plugins → Add plugin** and enable **Session dr
 
 ## Screenshots
 
-The pencil marks an idle session that still has unsent text.
+The pencil marks an idle session that still has an unsent draft.
 The screenshots show the Chinese interface.
 
 **Draft marker**

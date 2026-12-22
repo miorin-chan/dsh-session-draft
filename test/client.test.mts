@@ -8,7 +8,8 @@ const browser = new EventTarget()
 Object.assign(browser, { __ModuleLoader__: { load(entry) { registration = entry } } })
 globalThis.window = browser
 await import('../client.js')
-const plugin = registration.factory(createRequire(import.meta.url))
+const require = createRequire(import.meta.url)
+const plugin = registration.factory(require)
 
 function withStorage(records) {
   const entries = Object.entries(records)
@@ -39,15 +40,71 @@ test('restores existing drafts and publishes only presence changes', () => {
   drafts.source.subscribe(() => snapshots.push([...drafts.source.getSnapshot()]))
   assert.deepEqual([...drafts.source.getSnapshot()], ['old', 'rich'])
 
-  drafts.update('old', true)
-  drafts.update('live', true)
-  drafts.update('live', false)
+  drafts.update('old', { text: true, attachments: false })
+  drafts.update('live', { text: true, attachments: false })
+  drafts.update('live', { text: false, attachments: false })
   storageChange(browser, 'dsh.conversation.old', null)
   assert.deepEqual(snapshots, [['old', 'rich', 'live'], ['old', 'rich'], ['rich']])
 
   drafts.dispose()
   storageChange(browser, 'dsh.conversation.rich', null)
   assert.deepEqual([...drafts.source.getSnapshot()], ['rich'])
+})
+
+test('marks attachment-only drafts until the page drops the attachments', () => {
+  const browser = withStorage({ 'dsh.conversation.mixed': JSON.stringify({ draft: 'with a file' }) })
+  const drafts = createDrafts(browser)
+  const present = () => [...drafts.source.getSnapshot()]
+  let updates = 0
+  drafts.source.subscribe(() => { updates++ })
+
+  drafts.update('files', { text: false, attachments: true })
+  drafts.update('mixed', { text: true, attachments: true })
+  assert.deepEqual(present(), ['mixed', 'files'])
+  assert.equal(updates, 1)
+
+  // Another window can save or clear text without affecting attachments held by this page.
+  storageChange(browser, 'dsh.conversation.files', JSON.stringify({ draft: '', view: 'chat' }))
+  storageChange(browser, 'dsh.conversation.mixed', JSON.stringify({ draft: '' }))
+  storageChange(browser, null, null)
+  assert.deepEqual(present().sort(), ['files', 'mixed'])
+  assert.equal(updates, 1)
+
+  drafts.update('mixed', { text: false, attachments: false })
+  assert.deepEqual(present(), ['files'])
+  drafts.update('files', { text: false, attachments: false })
+  assert.deepEqual(present(), [])
+  drafts.dispose()
+})
+
+test('observes composer text and attachments separately', () => {
+  const effects = []
+  const observer = registration.factory(name => name === 'react'
+    ? { ...require('react'), useEffect: run => { effects.push(run) } }
+    : require(name))
+  const services = new Map()
+  let observe
+  observer.apply({
+    effect(setup) { setup() },
+    provide(key, value) { services.set(key, value); return () => {} },
+    locale: { register: () => () => {} },
+    slots: {
+      inject: (_name, setup) => setup(),
+      register(options, component) {
+        if (options.name === 'conversation.input.overlay') observe = component
+        return () => {}
+      },
+    },
+  })
+  const render = input => {
+    observe({ sessionId: 'session', useInput: select => select(input) })
+    for (const run of effects.splice(0)) run()
+    return services.get('sessionDraftIndicators').getSnapshot().has('session')
+  }
+  assert.equal(render({ draft: ' \n', attachmentIds: [] }), false)
+  assert.equal(render({ draft: '', attachmentIds: ['image'] }), true)
+  assert.equal(render({ draft: 'text', attachmentIds: [] }), true)
+  assert.equal(render({ draft: '', attachmentIds: [] }), false)
 })
 
 test('registers the native slots and withdraws its optional service on unload', () => {

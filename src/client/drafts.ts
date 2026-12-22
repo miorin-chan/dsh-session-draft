@@ -2,6 +2,12 @@
 // Browser-local, read-only fallback for sessions whose composer has not mounted yet.
 const conversationKey = 'dsh.conversation.'
 
+/** What one mounted composer currently holds. */
+export interface LiveDraft {
+  readonly text: boolean
+  readonly attachments: boolean
+}
+
 export function hasDraftText(text: string): boolean {
   return text.trim() !== ''
 }
@@ -20,10 +26,18 @@ function savedDraftPresent(raw: string | null): boolean {
   }
 }
 
+function withMember(ids: ReadonlySet<string>, id: string, present: boolean): ReadonlySet<string> {
+  if (present === ids.has(id)) return ids
+  return new Set(present ? [...ids, id] : [...ids].filter(other => other !== id))
+}
+
 export function createDrafts(browser: Window) {
   const listeners = new Set<() => void>()
-  let ids: ReadonlySet<string> = new Set()
   let storage: Storage | undefined
+  // DSH saves draft text in localStorage but keeps attachments only in the page that added them,
+  // so a storage event says nothing about this page's attachments.
+  let written: ReadonlySet<string> = new Set()
+  let attached: ReadonlySet<string> = new Set()
 
   try {
     storage = browser.localStorage
@@ -34,30 +48,32 @@ export function createDrafts(browser: Window) {
         saved.add(key.slice(conversationKey.length))
       }
     }
-    ids = saved
+    written = saved
   } catch {
     // Live composer state is still available if storage is blocked.
   }
+  let ids = written
 
-  function publish(next: ReadonlySet<string>): void {
+  function publish(nextWritten: ReadonlySet<string>, nextAttached: ReadonlySet<string>): void {
+    written = nextWritten
+    attached = nextAttached
+    const next = new Set([...written, ...attached])
+    if (next.size === ids.size && [...next].every(id => ids.has(id))) return
     ids = next
     for (const listener of listeners) listener()
   }
 
-  function update(sessionId: string, present: boolean): void {
-    if (present === ids.has(sessionId)) return
-    const next = new Set(ids)
-    if (present) next.add(sessionId)
-    else next.delete(sessionId)
-    publish(next)
+  function update(sessionId: string, live: LiveDraft): void {
+    publish(withMember(written, sessionId, live.text), withMember(attached, sessionId, live.attachments))
   }
 
   function onStorage(event: StorageEvent): void {
     if (storage === undefined || event.storageArea !== storage) return
     if (event.key === null) {
-      if (ids.size > 0) publish(new Set())
+      publish(new Set(), attached)
     } else if (event.key.startsWith(conversationKey)) {
-      update(event.key.slice(conversationKey.length), savedDraftPresent(event.newValue))
+      const sessionId = event.key.slice(conversationKey.length)
+      publish(withMember(written, sessionId, savedDraftPresent(event.newValue)), attached)
     }
   }
 

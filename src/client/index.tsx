@@ -41,8 +41,9 @@ export function apply(ctx: Context): void {
     const unwatch = ctx.slots.inject('conversation.input.overlay', () => ctx.slots.register({
       name: 'conversation.input.overlay', id: namespace,
     }, function ObserveDraft({ sessionId, useInput }) {
-      const present = useInput(({ draft }: InputState) => hasDraftText(draft))
-      useEffect(() => { drafts.update(sessionId, present) }, [sessionId, present])
+      const text = useInput(({ draft }: InputState) => hasDraftText(draft))
+      const attachments = useInput(({ attachmentIds }: InputState) => attachmentIds.length > 0)
+      useEffect(() => { drafts.update(sessionId, { text, attachments }) }, [sessionId, text, attachments])
       return null
     }))
     const unmark = ctx.slots.inject('sidebar.session.row.leading', () => ctx.slots.register({

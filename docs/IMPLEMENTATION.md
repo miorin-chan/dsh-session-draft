@@ -4,8 +4,10 @@
 
 ## 草稿跟踪与跨窗口同步
 
-- 通过 `conversation.input.overlay` 的 `useInput` 监听当前页面内各会话输入框 `draft` 文本变化，
-  以非空白字符作为存在草稿判定。
+- 通过 `conversation.input.overlay` 的 `useInput` 监听当前页面内各会话输入框的 `draft` 文本与 `attachmentIds`，
+  有非空白字符或至少一个附件即判定存在草稿。
+- 文字与附件分开记录。DSH 不把附件写入 `localStorage`，其他窗口的 `storage` 事件只更新文字状态，
+  不会清除本页附件产生的提示。
 - 页面恢复与初始化时，
   按当前 DSH 的 `readConversationDraft` 格式只读浏览器 `localStorage` 中 `dsh.conversation.<sessionId>`，
   同时兼容纯字符串草稿与结构化对象草稿，并监听 `storage` 事件同步其他窗口变化；存储受限时降级为仅跟踪当前页内存状态。
