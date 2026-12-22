@@ -1,15 +1,19 @@
-import { click, completeSession, composerElement as composer, moveAway, newSession, q as query, sessionRow, typeMessage, type Pilot } from '@miorin/dsh-plugin-shots'
+import { click, completeSession, composerElement as composer, fixtureText, moveAway, newSessionButton, q as query, sessionRow, typeMessage, type Pilot } from '@miorin/dsh-plugin-shots'
 
-const message = '还要确认暗色主题下的截图说明。'
-const row = sessionRow()
-const marker = `[data-dsh-session-draft][aria-label="有未发送的草稿"]`
 const finder = query('[data-sidebar-list-area] [role="tree"]')
 
 export default {
+  locales: ['zh', 'en'],
   scenes: [{
     id: 'main',
-    async capture(page) {
-      await completeSession(page)
+    async capture(page, { locale, pick }) {
+      const message = pick('还要确认暗色主题下的截图说明。', 'Check the captions for the dark theme too.')
+      const text = fixtureText(locale)
+      const row = sessionRow(text.title)
+      const blank = sessionRow(text.newSession)
+      const newSession = newSessionButton(locale)
+      const marker = `[data-dsh-session-draft][aria-label=${JSON.stringify(pick('有未发送的草稿', 'Unsent draft'))}]`
+      await completeSession(page, undefined, locale)
       await page.waitFor(`Boolean(${row}) && !(${row}).querySelector(${JSON.stringify(marker)})`)
       await typeMessage(page, message)
       await page.waitFor(`(${row})?.querySelector(${JSON.stringify(marker)})?.getClientRects().length`)
@@ -18,8 +22,8 @@ export default {
         const row = ${row}
         const mark = row?.querySelector(${JSON.stringify(marker)})
         if (!row || row.getAttribute('aria-selected') === 'true' || !mark?.getClientRects().length) return false
-        if ((${composer})?.textContent.trim() || !(${sessionRow('新会话')})) return false
-        return { title: row.children[1].textContent, marker: mark.getAttribute('aria-label'), current: (${sessionRow('新会话')}).innerText.trim() }
+        if ((${composer})?.textContent.trim() || !(${blank})) return false
+        return { title: row.children[1].textContent, marker: mark.getAttribute('aria-label'), current: (${blank}).innerText.trim() }
       })()`)
       await click(page, row)
       const restoredDraft = await page.waitFor(`(${composer})?.textContent === ${JSON.stringify(message)} && (${composer}).textContent`)
