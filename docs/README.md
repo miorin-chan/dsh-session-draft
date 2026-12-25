@@ -3,7 +3,7 @@
 - [使用说明](../README.zh.md)
 - [产品设计](DESIGN.md)
 - [实现说明](IMPLEMENTATION.md)
-- [开发约定](../AGENTS.local.md)
+- [开发约定](../AGENTS.md)
 
 ## 验证
 
