@@ -1,25 +1,46 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { test } from 'node:test'
+import { after, test } from 'node:test'
+import {
+  assertEightLocaleParity,
+  createMemoryStorage,
+  createTestContext,
+  installDomEnvironment,
+  loadClientBundle,
+} from '@miorin/dsh-plugin-test-kit'
 import { createDrafts } from '../src/client/drafts.ts'
 
-let registration
-const browser = new EventTarget()
-Object.assign(browser, { __ModuleLoader__: { load(entry) { registration = entry } } })
-globalThis.window = browser
-await import('../client.js')
-const require = createRequire(import.meta.url)
-const plugin = registration.factory(require)
+const dom = installDomEnvironment({ fromUrl: import.meta.url })
+after(() => { dom.restore() })
 
-function withStorage(records) {
-  const entries = Object.entries(records)
-  return Object.assign(new EventTarget(), {
-    localStorage: {
-      length: entries.length,
-      key: index => entries[index]?.[0] ?? null,
-      getItem: key => records[key] ?? null,
-    },
+const bundle = loadClientBundle(new URL('../client.js', import.meta.url), {
+  expectedId: '@miorin/dsh-session-draft',
+})
+const plugin = bundle.plugin
+
+function withStorage(records: Record<string, string> = {}) {
+  return Object.assign(new dom.window.EventTarget(), {
+    localStorage: createMemoryStorage(records),
   })
+}
+
+function installWindow(browser: EventTarget & { localStorage: Storage }) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', { value: browser, configurable: true, writable: true })
+  return () => {
+    if (previous !== undefined) Object.defineProperty(globalThis, 'window', previous)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
+}
+
+function createDraftTestContext() {
+  const ctx = createTestContext()
+  const provide = ctx.provide
+  // @deepseek-ai/cordis provide() returns a disposer; test-kit 0.1.1 returns void.
+  ctx.provide = (key: string, value?: unknown) => {
+    provide(key, value)
+    return () => ctx.removeService(key)
+  }
+  return ctx
 }
 
 function storageChange(browser, key, newValue) {
@@ -77,69 +98,51 @@ test('marks attachment-only drafts until the page drops the attachments', () => 
   drafts.dispose()
 })
 
-test('observes composer text and attachments separately', () => {
-  const effects = []
-  const observer = registration.factory(name => name === 'react'
-    ? { ...require('react'), useEffect: run => { effects.push(run) } }
-    : require(name))
-  const services = new Map()
-  let observe
-  observer.apply({
-    effect(setup) { setup() },
-    provide(key, value) { services.set(key, value); return () => {} },
-    locale: { register: () => () => {} },
-    slots: {
-      inject: (_name, setup) => setup(),
-      register(options, component) {
-        if (options.name === 'conversation.input.overlay') observe = component
-        return () => {}
-      },
-    },
+test('observes composer text and attachments separately', async t => {
+  const restoreWindow = installWindow(withStorage())
+  const ctx = createDraftTestContext()
+  const roots = bundle.createRootManager()
+  t.after(async () => {
+    await roots.unmountAllAsync()
+    ctx.disposeSync()
+    ctx.assertClean()
+    restoreWindow()
   })
-  const render = input => {
-    observe({ sessionId: 'session', useInput: select => select(input) })
-    for (const run of effects.splice(0)) run()
-    return services.get('sessionDraftIndicators').getSnapshot().has('session')
-  }
-  assert.equal(render({ draft: ' \n', attachmentIds: [] }), false)
-  assert.equal(render({ draft: '', attachmentIds: ['image'] }), true)
-  assert.equal(render({ draft: 'text', attachmentIds: [] }), true)
-  assert.equal(render({ draft: '', attachmentIds: [] }), false)
+  plugin.apply(ctx)
+  const entry = ctx.slots.require('conversation.input.overlay')
+  const makeProps = (input: { draft: string; attachmentIds: string[] }) => ({
+    sessionId: 'session',
+    useInput: (select: (state: typeof input) => unknown) => select(input),
+  })
+  const mounted = await roots.mountSlotAsync(entry, { ownerProps: makeProps({ draft: ' \n', attachmentIds: [] }) })
+  const hasDraft = () => (ctx.get('sessionDraftIndicators') as { getSnapshot(): ReadonlySet<string> }).getSnapshot().has('session')
+  assert.equal(hasDraft(), false)
+  await roots.act(async () => { mounted.root.render(bundle.createSlotElement(entry, { ownerProps: makeProps({ draft: '', attachmentIds: ['image'] }) })) })
+  assert.equal(hasDraft(), true)
+  await roots.act(async () => { mounted.root.render(bundle.createSlotElement(entry, { ownerProps: makeProps({ draft: 'text', attachmentIds: [] }) })) })
+  assert.equal(hasDraft(), true)
+  await roots.act(async () => { mounted.root.render(bundle.createSlotElement(entry, { ownerProps: makeProps({ draft: '', attachmentIds: [] }) })) })
+  assert.equal(hasDraft(), false)
 })
 
-test('registers the native slots and withdraws its optional service on unload', () => {
-  const cleanups = []
-  const slots = new Map()
-  const services = new Map()
-  const ctx = {
-    effect(setup) { cleanups.push(setup()) },
-    provide(key, value) {
-      services.set(key, value)
-      return () => services.delete(key)
-    },
-    locale: {
-      register(namespace, labels) {
-        assert.equal(namespace, 'dsh-session-draft')
-        assert.equal(Object.keys(labels).length, 8)
-        return () => {}
-      },
-    },
-    slots: {
-      inject(name, setup) { return setup() },
-      register(options, component) {
-        assert.equal(typeof component, 'function')
-        slots.set(options.name, options)
-        return () => slots.delete(options.name)
-      },
-    },
-  }
+test('registers the native slots and withdraws its optional service on unload', (t) => {
+  const restoreWindow = installWindow(withStorage())
+  const ctx = createDraftTestContext()
+  t.after(restoreWindow)
 
-  assert.equal(registration.id, '@miorin/dsh-session-draft')
+  assert.equal(bundle.id, '@miorin/dsh-session-draft')
   assert.deepEqual(plugin.inject, ['slots', 'locale'])
   plugin.apply(ctx)
-  assert.deepEqual([...slots.keys()], ['conversation.input.overlay', 'sidebar.session.row.leading'])
-  assert.deepEqual([...services.get('sessionDraftIndicators').getSnapshot()], [])
-  for (const cleanup of cleanups.reverse()) cleanup()
-  assert.equal(slots.size, 0)
-  assert.equal(services.size, 0)
+  assert.ok(ctx.locale.hasNamespace('dsh-session-draft'))
+  assertEightLocaleParity(ctx.locale.getNamespace('dsh-session-draft'))
+  assert.deepEqual(
+    ['conversation.input.overlay', 'sidebar.session.row.leading'].filter(name => ctx.slots.has(name)),
+    ['conversation.input.overlay', 'sidebar.session.row.leading'],
+  )
+  assert.equal(ctx.slots.size, 2)
+  assert.deepEqual([...(ctx.get('sessionDraftIndicators') as { getSnapshot(): ReadonlySet<string> }).getSnapshot()], [])
+  ctx.disposeSync()
+  assert.equal(ctx.slots.size, 0)
+  assert.equal(ctx.get('sessionDraftIndicators'), undefined)
+  ctx.assertClean()
 })
